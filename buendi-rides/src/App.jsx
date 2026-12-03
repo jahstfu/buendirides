@@ -1,9 +1,7 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import './index.css';
 
-// ============================================================================
-// PUT YOUR IMAGES IN THE `public/assets/` FOLDER AND UPDATE FILENAMES HERE
-// ============================================================================
 const ASSETS = {
   busLogo: '/assets/bus-logo.png',
   copyrightLogo: '/assets/copyright-icon.png',
@@ -14,6 +12,8 @@ const ASSETS = {
 };
 
 export default function App() {
+  const navigate = useNavigate();
+
   return (
     <div className="landing-wrapper">
       {/* 2x2 Background Terminal Collage + Pinkish Overlay */}
@@ -35,7 +35,7 @@ export default function App() {
 
       {/* Top Header Bar */}
       <header className="top-navbar">
-        <div className="brand-box">
+        <div className="brand-box" onClick={() => navigate('/')}>
           <img
             src={ASSETS.busLogo}
             alt="Buendi-Rides Bus Logo"
@@ -45,9 +45,27 @@ export default function App() {
         </div>
 
         <nav className="nav-links">
-          <button type="button" className="nav-btn">BOOK</button>
-          <button type="button" className="nav-btn">SCHEDULE</button>
-          <button type="button" className="nav-btn">ABOUT</button>
+          <button
+            type="button"
+            className="nav-btn"
+            onClick={() => navigate('/book')}
+          >
+            BOOK
+          </button>
+          <button
+            type="button"
+            className="nav-btn"
+            onClick={() => navigate('/schedule')}
+          >
+            SCHEDULE
+          </button>
+          <button
+            type="button"
+            className="nav-btn"
+            onClick={() => navigate('/about')}
+          >
+            ABOUT
+          </button>
         </nav>
       </header>
 
@@ -57,12 +75,20 @@ export default function App() {
         <p className="hero-subtitle">YOUR LOCAL BUS TERMINAL WEBSITE</p>
 
         <div className="cta-row">
-          <button type="button" className="cta-card-btn">
+          <button
+            type="button"
+            className="cta-card-btn"
+            onClick={() => navigate('/schedule')}
+          >
             <span className="cta-big-text">LOOK</span>
             <span className="cta-small-text">AT THE SCHEDULE</span>
           </button>
 
-          <button type="button" className="cta-card-btn">
+          <button
+            type="button"
+            className="cta-card-btn"
+            onClick={() => navigate('/book')}
+          >
             <span className="cta-big-text">BOOK</span>
             <span className="cta-small-text">YOUR TRIP NOW</span>
           </button>
@@ -82,7 +108,11 @@ export default function App() {
 
         <div className="footer-text">BUENDI-RIDES 2026</div>
 
-        <button type="button" className="footer-btn">
+        <button
+          type="button"
+          className="footer-btn"
+          onClick={() => navigate('/book')}
+        >
           LOOK AT YOUR NEXT BOOK
         </button>
       </footer>

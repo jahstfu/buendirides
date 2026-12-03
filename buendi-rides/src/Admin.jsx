@@ -9,9 +9,16 @@ const EMPTY_FORM = {
   operator: 'DLTB Co.',
   destination: '',
   departure: '',
+  arrivalTime: '',
+  durationLabel: '',
   busClass: 'Regular Aircon',
   price: '',
   seats: 45,
+  gate: 'Bay 1',
+  routeType: 'Direct',
+  stops: '',
+  amenities: 'Reclining Seats, Charging Ports',
+  status: 'Scheduled',
 };
 
 export default function Admin() {
@@ -23,23 +30,25 @@ export default function Admin() {
   const [editingId, setEditingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Load schedules and bookings from MySQL on mount
   useEffect(() => {
     fetchData();
   }, []);
 
   async function fetchData() {
     try {
-      const [schedRes, bookRes] = await Promise.all([
-        fetch(`${API_URL}/schedules`),
-        fetch(`${API_URL}/bookings`),
-      ]);
+      const schedRes = await fetch(`${API_URL}/schedules`);
       const schedData = await schedRes.json();
-      const bookData = await bookRes.json();
       setSchedules(Array.isArray(schedData) ? schedData : []);
+    } catch (err) {
+      console.error('Schedules fetch error:', err);
+    }
+
+    try {
+      const bookRes = await fetch(`${API_URL}/bookings`);
+      const bookData = await bookRes.json();
       setBookings(Array.isArray(bookData) ? bookData : []);
     } catch (err) {
-      console.error('Failed to connect to MySQL API:', err);
+      console.error('Bookings fetch error:', err);
     }
   }
 
@@ -62,16 +71,25 @@ export default function Admin() {
       return;
     }
 
+    const payload = {
+      ...formData,
+      price: Number(formData.price),
+      seats: Number(formData.seats),
+      arrivalTime: formData.arrivalTime.trim() || '12:00 PM',
+      durationLabel: formData.durationLabel.trim() || 'Est. 3h',
+      gate: formData.gate.trim() || 'Bay 1',
+      routeType: formData.routeType.trim() || 'Direct',
+      stops: formData.stops.trim() || `Buendia (Gil Puyat) -> ${formData.destination.trim()}`,
+      amenities: formData.amenities,
+      status: formData.status || 'Scheduled',
+    };
+
     try {
       if (editingId) {
         const res = await fetch(`${API_URL}/schedules/${editingId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...formData,
-            price: Number(formData.price),
-            seats: Number(formData.seats),
-          }),
+          body: JSON.stringify(payload),
         });
         const updated = await res.json();
         setSchedules((prev) => prev.map((item) => (item.id === editingId ? updated : item)));
@@ -85,12 +103,7 @@ export default function Admin() {
         const res = await fetch(`${API_URL}/schedules`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...formData,
-            id: newId,
-            price: Number(formData.price),
-            seats: Number(formData.seats),
-          }),
+          body: JSON.stringify({ ...payload, id: newId }),
         });
         const created = await res.json();
         setSchedules((prev) => [...prev, created]);
@@ -104,7 +117,13 @@ export default function Admin() {
 
   function handleEditClick(schedule) {
     setEditingId(schedule.id);
-    setFormData(schedule);
+    setFormData({
+      ...EMPTY_FORM,
+      ...schedule,
+      amenities: Array.isArray(schedule.amenities)
+        ? schedule.amenities.join(', ')
+        : schedule.amenities || '',
+    });
   }
 
   function handleCancelEdit() {
@@ -121,6 +140,21 @@ export default function Admin() {
       }
     } catch (err) {
       console.error('Failed to delete schedule:', err);
+    }
+  }
+
+  async function handleScheduleStatusChange(id, newStatus) {
+    try {
+      await fetch(`${API_URL}/schedules/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      setSchedules((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+      );
+    } catch (err) {
+      console.error('Failed to update bus status:', err);
     }
   }
 
@@ -208,7 +242,7 @@ export default function Admin() {
             {activeTab === 'schedules' && 'MANAGE BUS SCHEDULES'}
             {activeTab === 'bookings' && 'PASSENGER BOOKINGS'}
           </h1>
-          <div className="admin-badge">BUENDIA HUB • 2026</div>
+          <div className="admin-badge">BUENDIA HUB - 2026</div>
         </header>
 
         <div className="admin-content">
@@ -253,7 +287,7 @@ export default function Admin() {
                         <tr key={b.ref}>
                           <td><strong>{b.ref}</strong></td>
                           <td>{b.passenger}</td>
-                          <td>{b.operator} — {b.destination}</td>
+                          <td>{b.operator} - {b.destination}</td>
                           <td>{b.date}</td>
                           <td>{b.seat}</td>
                           <td>
@@ -325,6 +359,28 @@ export default function Admin() {
                   </div>
 
                   <div className="form-group">
+                    <label>ARRIVAL TIME</label>
+                    <input
+                      type="text"
+                      name="arrivalTime"
+                      placeholder="e.g., 11:00 AM"
+                      value={formData.arrivalTime}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>EST. DURATION</label>
+                    <input
+                      type="text"
+                      name="durationLabel"
+                      placeholder="e.g., Est. 2h 30m"
+                      value={formData.durationLabel}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
                     <label>BUS CLASS</label>
                     <select
                       name="busClass"
@@ -361,6 +417,50 @@ export default function Admin() {
                     />
                   </div>
 
+                  <div className="form-group">
+                    <label>GATE / BAY</label>
+                    <input
+                      type="text"
+                      name="gate"
+                      placeholder="e.g., Bay 2"
+                      value={formData.gate}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>ROUTE TYPE</label>
+                    <input
+                      type="text"
+                      name="routeType"
+                      placeholder="e.g., Direct / Via SLEX"
+                      value={formData.routeType}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>STOPS</label>
+                    <input
+                      type="text"
+                      name="stops"
+                      placeholder="Buendia -> Alabang -> Lucena"
+                      value={formData.stops}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>AMENITIES (COMMA-SEPARATED)</label>
+                    <input
+                      type="text"
+                      name="amenities"
+                      placeholder="Wi-Fi, Charging Ports, Restroom"
+                      value={formData.amenities}
+                      onChange={handleFormChange}
+                    />
+                  </div>
+
                   <div className="form-actions">
                     <button type="submit" className="btn-primary">
                       {editingId ? 'UPDATE SCHEDULE' : 'ADD SCHEDULE'}
@@ -387,10 +487,12 @@ export default function Admin() {
                         <th>TRIP ID</th>
                         <th>OPERATOR</th>
                         <th>DESTINATION</th>
-                        <th>DEPARTURE</th>
+                        <th>TIME</th>
+                        <th>GATE</th>
                         <th>CLASS</th>
                         <th>FARE</th>
                         <th>SEATS</th>
+                        <th>STATUS</th>
                         <th>ACTIONS</th>
                       </tr>
                     </thead>
@@ -400,10 +502,21 @@ export default function Admin() {
                           <td><strong>{s.id}</strong></td>
                           <td>{s.operator}</td>
                           <td>{s.destination}</td>
-                          <td>{s.departure}</td>
+                          <td>{s.departure} - {s.arrivalTime || 'TBA'}</td>
+                          <td>{s.gate || 'Bay 1'}</td>
                           <td>{s.busClass}</td>
                           <td>PHP {s.price}</td>
-                          <td>{s.seats}</td>
+                          <td>{s.seatsLeft ?? s.seats}/{s.seats}</td>
+                          <td>
+                            <select
+                              className="status-select"
+                              value={s.status || 'Scheduled'}
+                              onChange={(e) => handleScheduleStatusChange(s.id, e.target.value)}
+                            >
+                              <option value="Scheduled">Scheduled</option>
+                              <option value="Departed">Departed</option>
+                            </select>
+                          </td>
                           <td className="action-cell">
                             <button
                               type="button"
@@ -424,7 +537,7 @@ export default function Admin() {
                       ))}
                       {schedules.length === 0 && (
                         <tr>
-                          <td colSpan="8" style={{ textAlign: 'center', padding: '20px' }}>
+                          <td colSpan="10" style={{ textAlign: 'center', padding: '20px' }}>
                             No schedules found.
                           </td>
                         </tr>
