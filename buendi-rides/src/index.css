@@ -1,5 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Staatliches&display=swap');
+
 :root {
-  --main-font: Impact, 'Arial Narrow', sans-serif; /* Replace with your font name */
+  --main-font: 'Staatliches', sans-serif;
 }
 
 * {

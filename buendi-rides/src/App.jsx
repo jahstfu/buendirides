@@ -7,10 +7,10 @@ import './index.css';
 const ASSETS = {
   busLogo: '/assets/bus-logo.png',
   copyrightLogo: '/assets/copyright-icon.png',
-  bgTopLeft: '/assets/dltb-terminal.jpg',
-  bgTopRight: '/assets/alps-terminal.jpg',
-  bgBottomLeft: '/assets/jac-terminal.jpg',
-  bgBottomRight: '/assets/ceres-terminal.jpg',
+  bgTopLeft: '/home_background/jac.webp',
+  bgTopRight: '/home_background/alps.webp',
+  bgBottomLeft: '/home_background/dltb.jpg',
+  bgBottomRight: '/home_background/ceres.jpg',
 };
 
 export default function App() {
