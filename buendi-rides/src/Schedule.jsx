@@ -6,7 +6,7 @@ import { usePageMeta } from './AppContext';
 import { parseTimeToMinutes } from './utils/bookingLogic';
 import './Schedule.css';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const POLL_INTERVAL_MS = 30000;
 
 const OPERATOR_BACKGROUNDS = {

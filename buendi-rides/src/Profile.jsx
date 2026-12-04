@@ -5,7 +5,7 @@ import Layout from './Layout';
 import ETicketModal from './ETicketModal';
 import './Profile.css';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function Profile() {
   const navigate = useNavigate();

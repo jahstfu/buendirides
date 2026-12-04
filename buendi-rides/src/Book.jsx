@@ -5,7 +5,7 @@ import Layout from './Layout';
 import ETicketModal from './ETicketModal';
 import './Book.css';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const TERMINAL_FEE = 25;
 const DISCOUNT_RATE = 0.2;
