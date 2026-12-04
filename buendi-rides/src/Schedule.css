@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #f3e4e3;
+  background-color: transparent;
   color: #000000;
   overflow-y: auto;
 }

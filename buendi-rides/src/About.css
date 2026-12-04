@@ -1,0 +1,128 @@
+.about-page {
+  background-color: transparent;
+  color: #000000;
+}
+
+.about-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.about-hero {
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 2px solid #000000;
+  border-radius: 22px;
+  padding: 28px;
+  box-shadow: 0 6px 0 #000000;
+  text-align: center;
+}
+
+.about-title {
+  font-family: var(--main-font);
+  font-size: clamp(42px, 6vw, 66px);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.about-subtitle {
+  font-family: var(--main-font);
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+
+.about-lead {
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  max-width: 780px;
+  margin: 0 auto;
+  line-height: 1.5;
+}
+
+.terminals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.terminal-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 2px solid #000000;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 5px 0 #000000;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terminal-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.terminal-card h2 {
+  font-family: var(--main-font);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.terminal-hours {
+  font-family: var(--main-font);
+  font-size: 15px;
+  background-color: #d8a7a7;
+  border: 1.5px solid #000000;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.about-map-panel {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 2px solid #000000;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 6px 0 #000000;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.about-map-info h2 {
+  font-family: var(--main-font);
+  font-size: 30px;
+  margin-bottom: 12px;
+}
+
+.about-map-info ul {
+  padding-left: 18px;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.about-map-frame {
+  border: 2px solid #000000;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+@media (max-width: 820px) {
+  .about-map-panel {
+    grid-template-columns: 1fr;
+  }
+}

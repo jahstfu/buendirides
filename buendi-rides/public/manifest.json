@@ -1,0 +1,21 @@
+{
+  "name": "Buendi-Rides Bus Terminal Hub",
+  "short_name": "Buendi-Rides",
+  "description": "Book provincial bus tickets from Gil Puyat (Buendia) terminals with live schedules and QR e-tickets.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3e4e3",
+  "theme_color": "#a86d7d",
+  "icons": [
+    {
+      "src": "/assets/bus-logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/bus-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

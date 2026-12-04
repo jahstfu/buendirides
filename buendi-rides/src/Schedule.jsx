@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import Layout from './Layout';
+import { usePageMeta } from './AppContext';
+import { parseTimeToMinutes } from './utils/bookingLogic';
 import './Schedule.css';
 
 const API_URL = 'http://localhost:5000/api';
-
-const ASSETS = {
-  busLogo: '/assets/bus-logo.png',
-  copyrightLogo: '/assets/copyright-icon.png',
-};
+const POLL_INTERVAL_MS = 30000;
 
 const OPERATOR_BACKGROUNDS = {
   'DLTB Co.': '/home_background/dltb.jpg',
@@ -16,20 +16,10 @@ const OPERATOR_BACKGROUNDS = {
   'Ceres Transport': '/home_background/ceres.jpg',
 };
 
-function parseTimeToMinutes(timeStr) {
-  if (!timeStr) return 0;
-  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return 0;
-  let hours = parseInt(match[1], 10);
-  const mins = parseInt(match[2], 10);
-  const period = match[3].toUpperCase();
-  if (period === 'PM' && hours !== 12) hours += 12;
-  if (period === 'AM' && hours === 12) hours = 0;
-  return hours * 60 + mins;
-}
-
 function getDepartureCountdown(departureStr, travelDateStr, status) {
   if (status === 'Departed') return 'Departed';
+  if (status === 'Boarding') return 'Boarding now';
+  if (status === 'Delayed') return 'Delayed';
   const todayStr = new Date().toISOString().split('T')[0];
   if (travelDateStr !== todayStr) return `Scheduled for ${travelDateStr}`;
 
@@ -48,6 +38,9 @@ function getDepartureCountdown(departureStr, travelDateStr, status) {
 
 function getLiveStatus(trip, travelDate) {
   if (trip.status === 'Departed') return 'Departed';
+  if (trip.status === 'Delayed') return 'Delayed';
+  if (trip.status === 'Boarding') return 'Boarding now';
+  if (trip.status === 'Full' || Number(trip.seatsLeft) === 0) return 'Few seats left';
   if (Number(trip.seatsLeft) <= 8) return 'Few seats left';
   const countdown = getDepartureCountdown(trip.departure, travelDate, trip.status);
   if (countdown === 'Boarding now') return 'Boarding now';
@@ -56,22 +49,26 @@ function getLiveStatus(trip, travelDate) {
 
 export default function Schedule() {
   const navigate = useNavigate();
+  usePageMeta('Live Bus Schedules', 'Live bus departure timetable and seat availability from Buendia (Gil Puyat) terminals.');
+
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
 
-  // Filter, Search & Sort States
   const [selectedOperator, setSelectedOperator] = useState('ALL');
   const [classFilter, setClassFilter] = useState('ALL');
   const [timeFilter, setTimeFilter] = useState('ALL');
   const [priceFilter, setPriceFilter] = useState('ALL');
   const [capacityFilter, setCapacityFilter] = useState('ALL');
+  const [originQuery, setOriginQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('departure');
   const [travelDate, setTravelDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const prevStatusMapRef = useRef({});
 
   const [favorites, setFavorites] = useState(() => {
     try {
@@ -86,7 +83,13 @@ export default function Schedule() {
   const [showFaqModal, setShowFaqModal] = useState(false);
 
   useEffect(() => {
-    fetchSchedules();
+    fetchSchedules(false);
+
+    const timer = setInterval(() => {
+      fetchSchedules(true);
+    }, POLL_INTERVAL_MS);
+
+    return () => clearInterval(timer);
   }, [travelDate]);
 
   useEffect(() => {
@@ -97,22 +100,45 @@ export default function Schedule() {
     }
   }, [favorites]);
 
-  async function fetchSchedules() {
+  async function fetchSchedules(silent = false) {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetch(`${API_URL}/schedules?date=${travelDate}`);
       if (!res.ok) throw new Error('Failed to load schedules');
       const data = await res.json();
-      setSchedules(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+
+      if (silent) {
+        list.forEach((trip) => {
+          const prev = prevStatusMapRef.current[trip.id];
+          if (prev && prev !== trip.status) {
+            if (trip.status === 'Delayed') {
+              toast.error(`Trip ${trip.id} (${trip.destination}) is now Delayed.`);
+            } else if (trip.status === 'Boarding') {
+              toast.success(`Trip ${trip.id} (${trip.destination}) is now Boarding at ${trip.gate || 'Bay 1'}!`);
+            }
+          }
+        });
+      }
+
+      const nextMap = {};
+      list.forEach((trip) => {
+        nextMap[trip.id] = trip.status;
+      });
+      prevStatusMapRef.current = nextMap;
+
+      setSchedules(list);
       setLastUpdated(
         new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       );
       setError('');
     } catch (err) {
       console.error(err);
-      setError('Unable to connect to the schedule server. Make sure your backend is running.');
+      if (!silent) {
+        setError('Unable to connect to the schedule server. Make sure your backend is running.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -122,6 +148,7 @@ export default function Schedule() {
     setTimeFilter('ALL');
     setPriceFilter('ALL');
     setCapacityFilter('ALL');
+    setOriginQuery('');
     setSearchQuery('');
     setSortBy('departure');
     setShowFavoritesOnly(false);
@@ -151,6 +178,9 @@ export default function Schedule() {
       const matchesOperator =
         selectedOperator === 'ALL' || trip.operator === selectedOperator;
 
+      const tripOrigin = (trip.origin || 'Buendia (Gil Puyat), Manila').toLowerCase();
+      const matchesOrigin = tripOrigin.includes(originQuery.toLowerCase());
+
       const matchesSearch =
         trip.destination.toLowerCase().includes(searchQuery.toLowerCase()) ||
         trip.operator.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -175,6 +205,7 @@ export default function Schedule() {
 
       return (
         matchesOperator &&
+        matchesOrigin &&
         matchesSearch &&
         matchesPrice &&
         matchesTime &&
@@ -190,38 +221,7 @@ export default function Schedule() {
     });
 
   return (
-    <div className="schedule-page">
-      {/* TOP NAVIGATION BAR */}
-      <header className="top-navbar">
-        <div
-          className="brand-box"
-          role="button"
-          tabIndex={0}
-          onClick={() => navigate('/')}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
-        >
-          <img src={ASSETS.busLogo} alt="Buendi-Rides Bus Logo" className="bus-logo" />
-          <span className="brand-title">BUENDI-RIDES</span>
-        </div>
-
-        <nav className="nav-links" aria-label="Main Navigation">
-          <button type="button" className="nav-btn" onClick={() => navigate('/book')}>
-            BOOK
-          </button>
-          <button
-            type="button"
-            className="nav-btn active-nav"
-            onClick={() => navigate('/schedule')}
-          >
-            SCHEDULE
-          </button>
-          <button type="button" className="nav-btn" onClick={() => navigate('/')}>
-            HOME
-          </button>
-        </nav>
-      </header>
-
-      {/* MAIN CONTENT */}
+    <Layout wrapperClass="schedule-page">
       <main className="schedule-main">
         <div className="schedule-header">
           <h1 className="schedule-title">BUENDIA TERMINAL SCHEDULES</h1>
@@ -231,20 +231,28 @@ export default function Schedule() {
           <div className="live-meta-bar">
             <span className="live-dot" aria-hidden="true" />
             <span>
-              {lastUpdated ? `Last updated: ${lastUpdated}` : 'Connecting to live timetable...'}
+              {lastUpdated
+                ? `Auto-updates every 30s • Last updated: ${lastUpdated}`
+                : 'Connecting to live timetable...'}
             </span>
             <button
               type="button"
               className="refresh-btn"
-              onClick={fetchSchedules}
+              onClick={() => fetchSchedules(false)}
               aria-label="Refresh schedules"
             >
               REFRESH
             </button>
+            <button
+              type="button"
+              className="refresh-btn"
+              onClick={() => setShowFaqModal(true)}
+            >
+              HELP &amp; FAQ
+            </button>
           </div>
         </div>
 
-        {/* MOBILE FILTER TOGGLE BUTTON */}
         <div className="mobile-filter-bar">
           <button
             type="button"
@@ -259,7 +267,6 @@ export default function Schedule() {
           </span>
         </div>
 
-        {/* FILTER, DATE, SORT & SEARCH CONTROLS */}
         <div className={`schedule-controls ${mobileFiltersOpen ? 'open' : ''}`}>
           <input
             type="date"
@@ -267,6 +274,24 @@ export default function Schedule() {
             value={travelDate}
             onChange={(e) => setTravelDate(e.target.value)}
             aria-label="Travel Date"
+          />
+
+          <input
+            type="text"
+            className="schedule-search"
+            placeholder="Origin (e.g., Manila, Buendia)..."
+            value={originQuery}
+            onChange={(e) => setOriginQuery(e.target.value)}
+            aria-label="Search origin"
+          />
+
+          <input
+            type="text"
+            className="schedule-search"
+            placeholder="Destination or Trip ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search destination or trip ID"
           />
 
           <select
@@ -343,15 +368,6 @@ export default function Schedule() {
             <option value="seats-desc">Sort: Most Seats Left</option>
           </select>
 
-          <input
-            type="text"
-            className="schedule-search"
-            placeholder="Search destination or ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search destination or trip ID"
-          />
-
           <button
             type="button"
             className={`fav-filter-btn ${showFavoritesOnly ? 'active' : ''}`}
@@ -366,7 +382,6 @@ export default function Schedule() {
           </button>
         </div>
 
-        {/* RESULTS COUNTER BAR */}
         {!loading && !error && (
           <div className="results-bar">
             <span className="results-counter">
@@ -377,7 +392,6 @@ export default function Schedule() {
           </div>
         )}
 
-        {/* LOADING SKELETONS */}
         {loading && (
           <div className="schedule-grid" aria-busy="true" aria-label="Loading schedules">
             {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -391,17 +405,16 @@ export default function Schedule() {
           </div>
         )}
 
-        {/* ERROR MESSAGE */}
         {error && <div className="schedule-status error-box">{error}</div>}
 
-        {/* SCHEDULE CARDS GRID */}
         {!loading && !error && (
           <div className="schedule-grid">
             {filteredSchedules.map((trip) => {
               const bgImage = OPERATOR_BACKGROUNDS[trip.operator];
               const isFav = favorites.includes(trip.id);
               const isDeparted = trip.status === 'Departed';
-              const seatsLeft = Number(trip.seatsLeft ?? trip.seats);
+              const isFull = trip.status === 'Full' || Number(trip.seatsLeft ?? trip.seats) === 0;
+              const seatsLeft = isDeparted || isFull ? 0 : Number(trip.seatsLeft ?? trip.seats);
               const isLowSeats = seatsLeft <= 10;
               const liveStatus = getLiveStatus(trip, travelDate);
               const countdown = getDepartureCountdown(trip.departure, travelDate, trip.status);
@@ -422,7 +435,6 @@ export default function Schedule() {
                       : {}
                   }
                 >
-                  {/* Card Top: Operator, Status Badge, Save Button */}
                   <div className="trip-card-top">
                     <div className="trip-badges-left">
                       <span className="trip-operator">{trip.operator}</span>
@@ -448,8 +460,10 @@ export default function Schedule() {
                     </div>
                   </div>
 
-                  {/* Destination + Route Type & Countdown */}
                   <div>
+                    <div className="detail-sub">
+                      {trip.origin || 'Buendia (Gil Puyat), Manila'} to
+                    </div>
                     <h2 className="trip-destination">{trip.destination}</h2>
                     <div className="trip-meta-row">
                       <span className="route-type-tag">{trip.routeType || 'Direct'}</span>
@@ -458,7 +472,6 @@ export default function Schedule() {
                     </div>
                   </div>
 
-                  {/* Timing & Seats Details Box */}
                   <div className="trip-details">
                     <div className="detail-item">
                       <span className="detail-label">DEPARTURE</span>
@@ -476,12 +489,11 @@ export default function Schedule() {
                     <div className="detail-item">
                       <span className="detail-label">SEATS LEFT</span>
                       <span className={`seats-live ${isLowSeats ? 'low' : 'ok'}`}>
-                        {isDeparted ? '0 left' : `${seatsLeft} left`}
+                        {`${seatsLeft} left`}
                       </span>
                     </div>
                   </div>
 
-                  {/* Amenities Row */}
                   {amenitiesList.length > 0 && (
                     <div className="amenities-row" aria-label="Bus amenities">
                       {amenitiesList.map((am) => (
@@ -492,26 +504,24 @@ export default function Schedule() {
                     </div>
                   )}
 
-                  {/* Card Bottom: Fare & Book Seat */}
                   <div className="trip-card-bottom">
                     <div className="trip-fare">PHP {Number(trip.price).toLocaleString()}</div>
                     <button
                       type="button"
                       className="book-trip-btn"
-                      disabled={isDeparted || seatsLeft === 0}
+                      disabled={isDeparted || isFull}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleGoToBook(trip);
                       }}
                     >
-                      {isDeparted ? 'DEPARTED' : seatsLeft === 0 ? 'FULL' : 'BOOK SEAT'}
+                      {isDeparted ? 'DEPARTED' : isFull ? 'FULL' : 'BOOK SEAT'}
                     </button>
                   </div>
                 </article>
               );
             })}
 
-            {/* EMPTY STATE */}
             {filteredSchedules.length === 0 && (
               <div className="empty-state-box">
                 <h3>NO TRIPS MATCH YOUR FILTERS</h3>
@@ -528,7 +538,6 @@ export default function Schedule() {
         )}
       </main>
 
-      {/* TRIP DETAILS QUICK-VIEW MODAL */}
       {quickViewTrip && (
         <div
           className="modal-backdrop"
@@ -556,6 +565,9 @@ export default function Schedule() {
 
             <div className="modal-body">
               <div className="quickview-info-grid">
+                <div>
+                  <strong>Origin:</strong> {quickViewTrip.origin || 'Buendia (Gil Puyat), Manila'}
+                </div>
                 <div>
                   <strong>Departure:</strong> {quickViewTrip.departure} ({travelDate})
                 </div>
@@ -603,11 +615,13 @@ export default function Schedule() {
               <button
                 type="button"
                 className="book-trip-btn full-width-btn"
-                disabled={quickViewTrip.status === 'Departed'}
+                disabled={quickViewTrip.status === 'Departed' || quickViewTrip.status === 'Full'}
                 onClick={() => handleGoToBook(quickViewTrip)}
               >
                 {quickViewTrip.status === 'Departed'
                   ? 'BUS ALREADY DEPARTED'
+                  : quickViewTrip.status === 'Full'
+                  ? 'TRIP FULL'
                   : 'GO TO BOOKING PAGE'}
               </button>
             </div>
@@ -615,7 +629,6 @@ export default function Schedule() {
         </div>
       )}
 
-      {/* HELP / FAQ MODAL */}
       {showFaqModal && (
         <div
           className="modal-backdrop"
@@ -660,52 +673,6 @@ export default function Schedule() {
           </div>
         </div>
       )}
-
-      {/* TERMINAL FOOTER */}
-      <footer className="schedule-footer">
-        <div className="footer-grid">
-          <div className="footer-col">
-            <div className="footer-left">
-              <img src={ASSETS.copyrightLogo} alt="Copyright Icon" className="copyright-logo" />
-              <span className="footer-text">JUSTIN RAYALA INC.</span>
-            </div>
-            <p className="footer-desc">
-              Centralized bus scheduling &amp; reservation hub for Gil Puyat (Buendia) terminals.
-            </p>
-          </div>
-
-          <div className="footer-col">
-            <div className="footer-heading">TERMINAL CONTACTS</div>
-            <p className="footer-desc">DLTB Co.: (02) 8521-4643 | JAC Liner: (02) 8404-2073</p>
-            <p className="footer-desc">ALPS: (02) 8832-3228 | Helpdesk: support@buendirides.ph</p>
-          </div>
-
-          <div className="footer-col footer-links-col">
-            <a
-              href="https://www.google.com/maps/search/Buendia+Bus+Terminal+Gil+Puyat+Pasay"
-              target="_blank"
-              rel="noreferrer"
-              className="footer-action-link"
-            >
-              MAP TO GIL PUYAT
-            </a>
-            <button
-              type="button"
-              className="footer-action-link"
-              onClick={() => setShowFaqModal(true)}
-            >
-              HELP &amp; FAQ
-            </button>
-            <button
-              type="button"
-              className="footer-action-link"
-              onClick={() => navigate('/book', { state: { tab: 'lookup' } })}
-            >
-              LOOK AT YOUR NEXT BOOK
-            </button>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </Layout>
   );
 }

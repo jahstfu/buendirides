@@ -248,3 +248,150 @@ body,
 .footer-btn:hover {
   opacity: 0.7;
 }
+
+.page-wrapper {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.bg-collage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.top-navbar,
+.layout-content,
+.bottom-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.layout-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.active-nav {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* Utility Language & Dark Mode Toggle Pills */
+.utility-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+
+.util-pill-btn {
+  font-family: var(--main-font);
+  font-size: 16px;
+  padding: 4px 10px;
+  background-color: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.util-pill-btn:hover {
+  background-color: #a86d7d;
+}
+
+/* High-Contrast Dark Mode Theme */
+[data-theme='dark'] body,
+[data-theme='dark'] .page-wrapper {
+  color: #f4f4f5;
+}
+
+[data-theme='dark'] .bg-overlay {
+  background-color: rgba(14, 14, 18, 0.84) !important;
+}
+
+[data-theme='dark'] .top-navbar,
+[data-theme='dark'] .bottom-footer {
+  background-color: rgba(20, 20, 26, 0.94) !important;
+  border-color: #f4f4f5 !important;
+  color: #f4f4f5 !important;
+}
+
+[data-theme='dark'] .brand-title,
+[data-theme='dark'] .nav-btn,
+[data-theme='dark'] .footer-text,
+[data-theme='dark'] .footer-btn,
+[data-theme='dark'] .hero-title,
+[data-theme='dark'] .hero-subtitle,
+[data-theme='dark'] .schedule-title,
+[data-theme='dark'] .schedule-subtitle,
+[data-theme='dark'] .book-title,
+[data-theme='dark'] .results-bar {
+  color: #f4f4f5 !important;
+}
+
+[data-theme='dark'] .book-card,
+[data-theme='dark'] .auth-card,
+[data-theme='dark'] .profile-banner,
+[data-theme='dark'] .profile-card,
+[data-theme='dark'] .about-hero,
+[data-theme='dark'] .terminal-card,
+[data-theme='dark'] .about-map-panel,
+[data-theme='dark'] .modal-box,
+[data-theme='dark'] .eticket-modal,
+[data-theme='dark'] .checkout-modal,
+[data-theme='dark'] .eticket-body {
+  background-color: #1c1c24 !important;
+  color: #f4f4f5 !important;
+  border-color: #f4f4f5 !important;
+  box-shadow: 0 6px 0 #d88ca0 !important;
+}
+
+[data-theme='dark'] .schedule-controls,
+[data-theme='dark'] .live-meta-bar,
+[data-theme='dark'] .booking-ticket,
+[data-theme='dark'] .p-stat-box,
+[data-theme='dark'] .discount-verify-box,
+[data-theme='dark'] .trip-details,
+[data-theme='dark'] .quickview-info-grid,
+[data-theme='dark'] .faq-item {
+  background-color: #262632 !important;
+  color: #f4f4f5 !important;
+  border-color: #f4f4f5 !important;
+}
+
+[data-theme='dark'] .trip-card {
+  border-color: #f4f4f5 !important;
+  box-shadow: 0 6px 0 #d88ca0 !important;
+  color: #000000;
+}
+
+[data-theme='dark'] .trip-details .detail-label,
+[data-theme='dark'] .trip-details .detail-value,
+[data-theme='dark'] .trip-details .detail-sub {
+  color: #f4f4f5 !important;
+}
+
+[data-theme='dark'] input,
+[data-theme='dark'] select,
+[data-theme='dark'] .seat-btn:not(.selected):not(.taken),
+[data-theme='dark'] .util-pill-btn {
+  background-color: #14141a !important;
+  color: #f4f4f5 !important;
+  border-color: #f4f4f5 !important;
+}
+
+[data-theme='dark'] .cta-card-btn,
+[data-theme='dark'] .confirm-book-btn,
+[data-theme='dark'] .book-trip-btn,
+[data-theme='dark'] .auth-submit-btn {
+  background-color: #d88ca0 !important;
+  color: #000000 !important;
+  border-color: #f4f4f5 !important;
+}
