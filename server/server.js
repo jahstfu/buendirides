@@ -7,20 +7,33 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const db = mysql.createConnection({
-  host: 'localhost',
-  user: 'root',
-  password: 'bomboclat1', // Replace with your actual MySQL root password
-  database: 'buendi_rides',
+const db = mysql.createPool({
+  host: process.env.MYSQLHOST || process.env.DB_HOST || 'localhost',
+  port: Number(process.env.MYSQLPORT || process.env.DB_PORT) || 3306,
+  user: process.env.MYSQLUSER || process.env.DB_USER || 'root',
+  password:
+    process.env.MYSQLPASSWORD ||
+    process.env.MYSQL_ROOT_PASSWORD ||
+    process.env.DB_PASSWORD ||
+    '',
+  database:
+    process.env.MYSQLDATABASE ||
+    process.env.MYSQL_DATABASE ||
+    process.env.DB_NAME ||
+    'buendi_rides',
   dateStrings: true,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
 });
 
-db.connect((err) => {
+db.getConnection((err, connection) => {
   if (err) {
     console.error('MySQL connection error:', err);
     return;
   }
-  console.log('Connected to MySQL database: buendi_rides');
+  console.log('Connected to MySQL database');
+  connection.release();
 });
 
 function logAudit(adminName, action, targetId, details) {
@@ -32,11 +45,15 @@ function logAudit(adminName, action, targetId, details) {
   });
 }
 
+// Health check route
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'Buendi-Rides API' });
+});
+
 // ============================================================================
 // SCHEDULES ROUTES
 // ============================================================================
 
-// GET all schedules (with origin, blockedSeats, and live seatsLeft)
 app.get('/api/schedules', (req, res) => {
   const travelDate = req.query.date || new Date().toISOString().split('T')[0];
 
@@ -97,7 +114,6 @@ app.get('/api/schedules', (req, res) => {
   });
 });
 
-// POST add a new schedule
 app.post('/api/schedules', (req, res) => {
   const {
     id,
@@ -171,7 +187,6 @@ app.post('/api/schedules', (req, res) => {
   );
 });
 
-// PUT update a schedule
 app.put('/api/schedules/:id', (req, res) => {
   const {
     operator,
@@ -220,7 +235,12 @@ app.put('/api/schedules/:id', (req, res) => {
     ],
     (err) => {
       if (err) return res.status(500).json({ error: err.message });
-      logAudit(adminName, 'UPDATE_SCHEDULE', req.params.id, `Updated ${operator} to ${destination} (PHP ${price})`);
+      logAudit(
+        adminName,
+        'UPDATE_SCHEDULE',
+        req.params.id,
+        `Updated ${operator} to ${destination} (PHP ${price})`
+      );
       res.json({
         id: req.params.id,
         operator,
@@ -242,7 +262,6 @@ app.put('/api/schedules/:id', (req, res) => {
   );
 });
 
-// PATCH update trip status (Scheduled, Boarding, Delayed, Full, Departed)
 app.patch('/api/schedules/:id/status', (req, res) => {
   const { status, adminName = 'Admin' } = req.body;
   db.query('UPDATE schedules SET status = ? WHERE id = ?', [status, req.params.id], (err) => {
@@ -252,7 +271,6 @@ app.patch('/api/schedules/:id/status', (req, res) => {
   });
 });
 
-// PATCH update blocked seats for a schedule
 app.patch('/api/schedules/:id/blocked-seats', (req, res) => {
   const { blockedSeats = [], adminName = 'Admin' } = req.body;
   const blockedStr = Array.isArray(blockedSeats) ? blockedSeats.join(', ') : String(blockedSeats);
@@ -273,7 +291,6 @@ app.patch('/api/schedules/:id/blocked-seats', (req, res) => {
   );
 });
 
-// DELETE a schedule
 app.delete('/api/schedules/:id', (req, res) => {
   const adminName = req.query.adminName || 'Admin';
   db.query('DELETE FROM schedules WHERE id = ?', [req.params.id], (err) => {
@@ -300,7 +317,6 @@ app.get('/api/audit-logs', (req, res) => {
 // BOOKINGS ROUTES
 // ============================================================================
 
-// GET bookings (filtered by userId for commuters, or all bookings for Admin)
 app.get('/api/bookings', (req, res) => {
   const { userId } = req.query;
 
@@ -337,7 +353,6 @@ app.get('/api/bookings', (req, res) => {
   });
 });
 
-// GET occupied seat numbers (combines booked seats + admin-blocked seats)
 app.get('/api/bookings/occupied', (req, res) => {
   const { operator, destination, date } = req.query;
 
@@ -361,10 +376,9 @@ app.get('/api/bookings/occupied', (req, res) => {
       if (err2) return res.status(500).json({ error: err2.message });
 
       const booked = bookedRows.map((r) => r.seat);
-      const blocked =
-        schedRows[0]?.blocked_seats
-          ? schedRows[0].blocked_seats.split(',').map((s) => s.trim()).filter(Boolean)
-          : [];
+      const blocked = schedRows[0]?.blocked_seats
+        ? schedRows[0].blocked_seats.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
 
       const combined = Array.from(new Set([...booked, ...blocked]));
       res.json(combined);
@@ -372,7 +386,6 @@ app.get('/api/bookings/occupied', (req, res) => {
   });
 });
 
-// POST create a new booking (linked to logged-in userId)
 app.post('/api/bookings', (req, res) => {
   const {
     ref,
@@ -441,7 +454,6 @@ app.post('/api/bookings', (req, res) => {
   );
 });
 
-// PATCH commuter cancel booking
 app.patch('/api/bookings/:ref/cancel', (req, res) => {
   const { userId } = req.body;
   const sql = 'UPDATE bookings SET status = "Cancelled" WHERE ref = ? AND user_id = ?';
@@ -454,7 +466,6 @@ app.patch('/api/bookings/:ref/cancel', (req, res) => {
   });
 });
 
-// PATCH commuter reschedule booking date
 app.patch('/api/bookings/:ref/reschedule', (req, res) => {
   const { userId, newDate } = req.body;
   if (!newDate) {
@@ -471,7 +482,6 @@ app.patch('/api/bookings/:ref/reschedule', (req, res) => {
   });
 });
 
-// PUT update booking status (Admin)
 app.put('/api/bookings/:ref', (req, res) => {
   const { status } = req.body;
   db.query('UPDATE bookings SET status = ? WHERE ref = ?', [status, req.params.ref], (err) => {
@@ -480,7 +490,6 @@ app.put('/api/bookings/:ref', (req, res) => {
   });
 });
 
-// DELETE a booking (Admin)
 app.delete('/api/bookings/:ref', (req, res) => {
   db.query('DELETE FROM bookings WHERE ref = ?', [req.params.ref], (err) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -628,7 +637,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`Buendi-Rides server running on http://localhost:${PORT}`);
+  console.log(`Buendi-Rides server running on port ${PORT}`);
 });
